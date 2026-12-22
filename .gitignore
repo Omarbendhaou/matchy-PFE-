@@ -1,0 +1,15 @@
+# Secrets & local configuration
+.env
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.cache/
+
+# Private interview study guide (kept out of public submission)
+docs/interview_line_by_line_guide.pdf

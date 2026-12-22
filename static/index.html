@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matchy+ · Trouver un prestataire à Sousse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --subtle: #94a3b8;
+      --border: #e6ebf2;
+      --primary: #0d9488;
+      --primary-dark: #0f766e;
+      --primary-soft: #e6f7f5;
+      --blue: #2563eb;
+      --amber: #f59e0b;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 30px -8px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #ecfdf5 0%, var(--bg) 42%);
+      color: var(--ink);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 12px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .brand span {
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .search-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 22px;
+    }
+
+    .search-input {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--ink);
+      background: #fafcff;
+      resize: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .search-input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12);
+    }
+
+    .search-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .location-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .select-clean {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      font-weight: 500;
+      color: var(--ink);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .select-clean:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .gps-toggle {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    .gps-toggle:hover {
+      color: var(--ink);
+      background: #f1f5f9;
+    }
+
+    .gps-drawer {
+      display: none;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .gps-drawer.open {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .gps-field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .gps-field input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 24px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(13, 148, 136, 0.30);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .intent-line {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0 4px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .intent-pill {
+      color: var(--primary-dark);
+      background: var(--primary-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 20px;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .map-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    #sousseMap {
+      width: 100%;
+      height: 340px;
+      background: #e9eff5;
+    }
+
+    .provider-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .provider-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .provider-card.is-top1 {
+      border: 1.5px solid var(--primary);
+      background: linear-gradient(180deg, #ffffff 0%, #f7fdfb 100%);
+      box-shadow: 0 10px 28px -8px rgba(13, 148, 136, 0.18);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rank-badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--blue);
+    }
+
+    .is-top1 .rank-badge {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .category-name {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .meta-line {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .card-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status-on {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status-off {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .score-pill {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .explanation-box {
+      margin-top: 12px;
+      padding: 11px 14px;
+      background: #f8fafc;
+      border-left: 3px solid var(--primary);
+      border-radius: 8px;
+      font-size: 0.94rem;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .desc-line {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--subtle);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 24px;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: 18px;
+      color: var(--muted);
+    }
+
+    /* Custom Leaflet markers */
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+    }
+
+    .client-pulse {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.28), 0 3px 8px rgba(0, 0, 0, 0.22);
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 20px 14px 48px; }
+      .search-controls { flex-direction: column; align-items: stretch; }
+      .btn-primary { width: 100%; }
+      #sousseMap { height: 250px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand-wrap">
+        <div class="brand">Matchy<span>+</span></div>
+        <div class="subtitle">Trouvez le bon prestataire autour de Sousse</div>
+      </div>
+      <div id="healthPill" class="live-badge">
+        <span class="live-dot"></span>
+        <span>Initialisation...</span>
+      </div>
+    </header>
+
+    <section class="search-card">
+      <textarea
+        id="texte"
+        class="search-input"
+        rows="2"
+        placeholder="Décrivez votre besoin en français ou en darija (ex : nheb sabbek fi msaken, il y a de l'eau partout dans ma cuisine...)"
+      ></textarea>
+
+      <div class="search-controls">
+        <div class="location-group">
+          <select id="quartier" class="select-clean" aria-label="Quartier">
+            <option value="Sahloul|35.836|10.596">📍 Sahloul</option>
+            <option value="Khezama|35.846|10.606" selected>📍 Khezama</option>
+            <option value="Msaken|35.731|10.581">📍 Msaken</option>
+            <option value="Monastir|35.764|10.811">📍 Monastir</option>
+            <option value="Kalâa Kebira|35.870|10.535">📍 Kalâa Kebira</option>
+            <option value="Sousse Médina|35.827|10.636">📍 Sousse Médina</option>
+            <option value="Sousse Riadh|35.803|10.606">📍 Sousse Riadh</option>
+            <option value="Akouda|35.869|10.565">📍 Akouda</option>
+            <option value="Bouhsina|35.818|10.620">📍 Bouhsina</option>
+            <option value="Kantaoui|35.891|10.596">📍 Kantaoui</option>
+            <option value="Hammam Sousse|35.859|10.594">📍 Hammam Sousse</option>
+            <option value="Zaouiet Sousse|35.790|10.630">📍 Zaouiet Sousse</option>
+          </select>
+          <button type="button" id="gpsToggleBtn" class="gps-toggle">Ajuster GPS</button>
+        </div>
+
+        <button id="submitBtn" type="button" class="btn-primary">Rechercher</button>
+      </div>
+
+      <div id="gpsDrawer" class="gps-drawer">
+        <div class="gps-field">
+          <label for="lat">Latitude</label>
+          <input id="lat" type="number" step="0.0001" value="35.846" />
+        </div>
+        <div class="gps-field">
+          <label for="lng">Longitude</label>
+          <input id="lng" type="number" step="0.0001" value="10.606" />
+        </div>
+      </div>
+    </section>
+
+    <div id="results"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    let ALL_PROVIDERS = [];
+    let leafletMap = null;
+    let mapLayerGroup = null;
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('quartier').addEventListener('change', (e) => {
+      const [, lat, lng] = e.target.value.split('|');
+      document.getElementById('lat').value = lat;
+      document.getElementById('lng').value = lng;
+    });
+
+    document.getElementById('gpsToggleBtn').addEventListener('click', () => {
+      document.getElementById('gpsDrawer').classList.toggle('open');
+    });
+
+    document.getElementById('texte').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        runMatch();
+      }
+    });
+
+    document.getElementById('submitBtn').addEventListener('click', runMatch);
+
+    async function loadInit() {
+      try {
+        const [hRes, pRes] = await Promise.all([fetch('/health'), fetch('/providers')]);
+        const health = await hRes.json();
+        ALL_PROVIDERS = await pRes.json();
+        const pill = document.getElementById('healthPill');
+        pill.innerHTML = health.llm_configured
+          ? '<span class="live-dot"></span><span>IA prête</span>'
+          : '<span class="live-dot" style="background:#f59e0b;"></span><span>Mode local</span>';
+      } catch {
+        document.getElementById('healthPill').innerHTML =
+          '<span class="live-dot" style="background:#dc2626;"></span><span>Hors ligne</span>';
+      }
+    }
+
+    function buildRadarSvg(clientLat, clientLng, matches) {
+      const pts = [...ALL_PROVIDERS, { lat: clientLat, lng: clientLng }];
+      const lats = pts.map((p) => p.lat);
+      const lngs = pts.map((p) => p.lng);
+      const minLat = Math.min(...lats) - 0.012;
+      const maxLat = Math.max(...lats) + 0.012;
+      const minLng = Math.min(...lngs) - 0.015;
+      const maxLng = Math.max(...lngs) + 0.015;
+      const W = 860, H = 260, pad = 26;
+      const projX = (lng) => pad + ((lng - minLng) / Math.max(1e-6, maxLng - minLng)) * (W - 2 * pad);
+      const projY = (lat) => H - pad - ((lat - minLat) / Math.max(1e-6, maxLat - minLat)) * (H - 2 * pad);
+
+      const matchMap = new Map(matches.map((m) => [m.id, m]));
+      const cx = projX(clientLng), cy = projY(clientLat);
+
+      const rings = [45, 95, 155].map((r) =>
+        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dbeafe" stroke-width="1" stroke-dasharray="3 4" />`
+      ).join('');
+
+      const lines = matches.map((m) => {
+        const mx = projX(m.lng), my = projY(m.lat);
+        const stroke = m.rank === 1 ? '#0d9488' : '#60a5fa';
+        const sw = m.rank === 1 ? 2.6 : 1.4;
+        return `<line x1="${cx}" y1="${cy}" x2="${mx}" y2="${my}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="5 4" />`;
+      }).join('');
+
+      const bgDots = ALL_PROVIDERS.filter((p) => !matchMap.has(p.id)).map((p) => {
+        const x = projX(p.lng), y = projY(p.lat);
+        return `<circle cx="${x}" cy="${y}" r="3.2" fill="#cbd5e1"><title>${esc(p.categorie)} (${esc(p.quartier)})</title></circle>`;
+      }).join('');
+
+      const matchDots = matches.map((m) => {
+        const x = projX(m.lng), y = projY(m.lat);
+        const fill = !m.disponible ? '#dc2626' : (m.rank === 1 ? '#0d9488' : '#2563eb');
+        const r = m.rank === 1 ? 8 : 6;
+        return `
+          <g>
+            <circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="#fff" stroke-width="2">
+              <title>#${m.rank} ${esc(m.categorie)} · ${esc(m.quartier)} (${m.distance_km} km)</title>
+            </circle>
+            <text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${m.rank}</text>
+          </g>
+        `;
+      }).join('');
+
+      const clientPin = `
+        <g>
+          <circle cx="${cx}" cy="${cy}" r="14" fill="rgba(245, 158, 11, 0.22)" />
+          <circle cx="${cx}" cy="${cy}" r="7" fill="#f59e0b" stroke="#fff" stroke-width="2">
+            <title>Votre position</title>
+          </circle>
+        </g>
+      `;
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100%;display:block;background:linear-gradient(135deg,#f8fafc 0%,#ecfeff 100%);">
+          ${rings}${lines}${bgDots}${matchDots}${clientPin}
+        </svg>
+      `;
+    }
+
+    function renderInteractiveMap(clientLat, clientLng, matches) {
+      const mount = document.getElementById('sousseMap');
+      if (!mount) return;
+
+      if (typeof L === 'undefined') {
+        mount.innerHTML = buildRadarSvg(clientLat, clientLng, matches);
+        return;
+      }
+
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+      }
+
+      leafletMap = L.map(mount, {
+        zoomControl: true,
+        attributionControl: false,
+      });
+
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 18 }
+      ).addTo(leafletMap);
+
+      mapLayerGroup = L.layerGroup().addTo(leafletMap);
+      const matchIds = new Set(matches.map((m) => m.id));
+      const bounds = L.latLngBounds([[clientLat, clientLng]]);
+
+      // Subtle background catalog dots
+      ALL_PROVIDERS.filter((p) => !matchIds.has(p.id)).forEach((p) => {
+        L.circleMarker([p.lat, p.lng], {
+          radius: 4,
+          color: '#94a3b8',
+          weight: 1,
+          fillColor: '#cbd5e1',
+          fillOpacity: 0.7,
+        })
+          .bindTooltip(`${p.categorie} · ${p.quartier}`, { direction: 'top' })
+          .addTo(mapLayerGroup);
+      });
+
+      // Connection lines + ranked markers
+      matches.forEach((m) => {
+        const color = !m.disponible ? '#dc2626' : (m.rank === 1 ? '#0d9488' : '#2563eb');
+        L.polyline([[clientLat, clientLng], [m.lat, m.lng]], {
+          color,
+          weight: m.rank === 1 ? 3 : 1.8,
+          opacity: m.rank === 1 ? 0.85 : 0.45,
+          dashArray: '6, 6',
+        }).addTo(mapLayerGroup);
+
+        const size = m.rank === 1 ? 28 : 22;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-pin" style="width:${size}px;height:${size}px;background:${color};">${m.rank}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        });
+
+        const marker = L.marker([m.lat, m.lng], { icon, zIndexOffset: m.rank === 1 ? 1000 : 500 })
+          .bindPopup(
+            `<strong>#${m.rank} · ${esc(m.categorie)}</strong><br/>` +
+            `${esc(m.quartier)} (${m.distance_km.toFixed(1)} km) · ★ ${m.note}/5`
+          )
+          .addTo(mapLayerGroup);
+
+        if (m.rank === 1) {
+          marker.bindTooltip(`${esc(m.quartier)} · ${m.distance_km.toFixed(1)} km`, {
+            permanent: true,
+            direction: 'right',
+            offset: [10, 0],
+          });
+        }
+
+        bounds.extend([m.lat, m.lng]);
+      });
+
+      // Client pulsing pin
+      const clientIcon = L.divIcon({
+        className: '',
+        html: '<div class="client-pulse"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+      L.marker([clientLat, clientLng], { icon: clientIcon, zIndexOffset: 1200 })
+        .bindTooltip('Votre position', { direction: 'top' })
+        .addTo(mapLayerGroup);
+
+      if (matches.length > 0) {
+        leafletMap.fitBounds(bounds, { padding: [38, 38], maxZoom: 14 });
+      } else {
+        leafletMap.setView([clientLat, clientLng], 12);
+      }
+    }
+
+    async function runMatch() {
+      const texte = document.getElementById('texte').value.trim();
+      const lat = parseFloat(document.getElementById('lat').value);
+      const lng = parseFloat(document.getElementById('lng').value);
+      const btn = document.getElementById('submitBtn');
+      const container = document.getElementById('results');
+
+      if (!texte) {
+        container.innerHTML = '<div class="empty-state">Décrivez ce dont vous avez besoin pour lancer la recherche.</div>';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Recherche...';
+
+      try {
+        const res = await fetch('/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texte, lat, lng, explain: true }),
+        });
+        const data = await res.json();
+        renderResults(data);
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Impossible de joindre le serveur : ${esc(err)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Rechercher';
+      }
+    }
+
+    function renderResults(data) {
+      const container = document.getElementById('results');
+      const matches = data.matches || [];
+
+      const degradedBadge = data.degraded_mode
+        ? '<span class="status-pill status-off">Mode hors-ligne (LLM indisponible)</span>'
+        : '';
+
+      const intentHtml = data.intent_fr || data.degraded_mode
+        ? `<div class="intent-line">${degradedBadge}${data.intent_fr ? `Besoin compris : <span class="intent-pill">${esc(data.intent_fr)}</span>` : ''}</div>`
+        : '';
+
+      const mapHtml = `
+        <section class="map-card">
+          <div class="map-header">
+            <h2 class="map-title">Carte géographique Sousse</h2>
+            <div class="legend">
+              <span class="legend-item"><span class="dot" style="background:#f59e0b;"></span>Vous</span>
+              <span class="legend-item"><span class="dot" style="background:#0d9488;"></span>N°1</span>
+              <span class="legend-item"><span class="dot" style="background:#2563eb;"></span>Pertinents</span>
+              <span class="legend-item"><span class="dot" style="background:#dc2626;"></span>Indisponible</span>
+            </div>
+          </div>
+          <div id="sousseMap"></div>
+        </section>
+      `;
+
+      if (matches.length === 0) {
+        const emptyTitle = data.status === 'offline_uncertain'
+          ? 'Interprétation impossible hors-ligne'
+          : 'Aucun prestataire disponible';
+        container.innerHTML = intentHtml + mapHtml + `
+          <div class="empty-state">
+            <h3 style="margin:0 0 6px;color:var(--ink);">${emptyTitle}</h3>
+            <p style="margin:0;">${esc(data.message)}</p>
+          </div>
+        `;
+        renderInteractiveMap(data.client_lat, data.client_lng, []);
+        return;
+      }
+
+      const cardsHtml = matches.map((m) => {
+        const isTop = m.rank === 1;
+        const availClass = m.disponible ? 'status-on' : 'status-off';
+        const availText = m.disponible ? 'Disponible' : 'Indisponible';
+        const rankLabel = isTop ? '#1 · Recommandé' : `#${m.rank}`;
+
+        return `
+          <article class="provider-card ${isTop ? 'is-top1' : ''}">
+            <div class="card-top">
+              <div>
+                <div class="card-title-row">
+                  <span class="rank-badge">${rankLabel}</span>
+                  <span class="category-name">${esc(m.categorie)}</span>
+                </div>
+                <div class="meta-line">
+                  ${esc(m.quartier)} · <strong>${m.distance_km.toFixed(1)} km</strong> · ★ ${m.note}/5
+                </div>
+              </div>
+              <div class="card-right">
+                <span class="status-pill ${availClass}">${availText}</span>
+                <span class="score-pill">${(m.score * 100).toFixed(0)}%</span>
+              </div>
+            </div>
+            ${m.explication ? `<div class="explanation-box">${esc(m.explication)}</div>` : ''}
+            <div class="desc-line">${esc(m.description)}</div>
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = intentHtml + mapHtml + cardsHtml;
+      renderInteractiveMap(data.client_lat, data.client_lng, matches);
+    }
+
+    loadInit();
+  </script>
+</body>
+</html>

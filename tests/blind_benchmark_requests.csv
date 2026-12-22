@@ -1,0 +1,21 @@
+id,langue,texte,quartier_client,lat,lng,attendu_top1
+B01,fr,"Le tuyau sous mon lavabo fuit beaucoup",Khezama,35.846,10.606,P02
+B02,fr,"Mon chauffe-eau au gaz ne produit plus d'eau chaude",Sahloul,35.836,10.596,P01
+B03,darija,"el chauffage central ma3adech ysakhen el dar",Monastir,35.764,10.811,P09
+B04,darija,"famma dho yor3ech fel salon w prise t7ar9et",Khezama,35.846,10.606,P05
+B05,darija,"nheb chkoun ynadhefli el blassa ba3d ma kammelna el dhen",Hammam Sousse,35.859,10.594,P15
+B06,fr,"Je cherche un professeur de français pour améliorer mon niveau",Sahloul,35.836,10.596,P17
+B07,fr,"Les volets de ma fenêtre en aluminium coincent",Bouhsina,35.818,10.620,P11
+B08,darija,"el fournou ma3adech yech3el w el frijider ma3adech ybarad",Zaouiet Sousse,35.790,10.630,P28
+B09,fr,"Mes freins sifflent quand j'appuie sur la pédale, besoin d'une révision",Kalâa Kebira,35.870,10.535,P18
+B10,fr,"La serrure de ma porte d'entrée est cassée, il faut la remplacer",Sousse Riadh,35.803,10.606,P24
+B11,darija,"el haies mta3 el jnina twelo barcha w lazemhom 9assan",Kantaoui,35.891,10.596,P23
+B12,fr,"Besoin d'aide aux devoirs le soir pour mes deux enfants",Hammam Sousse,35.859,10.594,P26
+B13,fr,"Je cherche un traiteur pour un buffet d'anniversaire",Sahloul,35.836,10.596,AUCUN
+B14,fr,"Mon chat s'est cassé la patte, qui peut le soigner ?",Khezama,35.846,10.606,AUCUN
+B15,fr,"Besoin d'un cours de natation pour apprendre à nager",Sahloul,35.836,10.596,AUCUN
+B16,fr,"Où faire nettoyer à sec et repasser mon costume ?",Sousse Médina,35.827,10.636,AUCUN
+B17,darija,"nheb 5ayyat y9assarli el serwel w ybadel fermeture",Sousse Médina,35.827,10.636,AUCUN
+B18,darija,"nheb banni yebnili 7it jdid fel jarda",Kantaoui,35.891,10.596,AUCUN
+B19,fr,"Il me faut un dentiste pour une rage de dents",Khezama,35.846,10.606,AUCUN
+B20,fr,"Pouvez-vous me trouver un avocat en droit du travail ?",Sahloul,35.836,10.596,AUCUN

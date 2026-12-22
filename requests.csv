@@ -1,0 +1,11 @@
+id,langue,texte,quartier_client,lat,lng,attendu_top1
+R01,fr,"J’ai une fuite d’eau sous l’évier, besoin d’un plombier",Khezama,35.846,10.606,P02
+R02,darija,"nheb sabbek fi msaken, 3andi mochkla fil robinet",Msaken,35.731,10.581,P04
+R03,fr,Mon climatiseur ne refroidit plus,Sahloul,35.836,10.596,P08
+R04,darija,el klimatizeur mta3i ma3adech yekhdem,Monastir,35.764,10.811,P09
+R05,fr,Coupure de courant dans toute la maison,Kalâa Kebira,35.87,10.535,P06
+R06,darija,nheb trisien bech ybadel prise w dhaw,Khezama,35.846,10.606,P05
+R07,fr,Je cherche une femme de ménage pour un appartement,Khezama,35.846,10.606,P14
+R08,darija,nheb nejjar ya3melli placard,Akouda,35.869,10.565,P10
+R09,fr,Cours de maths pour mon fils en bac,Sahloul,35.836,10.596,P16
+R10,fr,"Je suis bloqué dehors, j’ai perdu mes clés",Sousse Riadh,35.803,10.606,P24
