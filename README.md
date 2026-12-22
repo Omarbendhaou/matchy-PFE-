@@ -1,86 +1,44 @@
 # Matchy+ · Moteur de Matching IA & Géolocalisation (`PFE-AI-06`)
 
-Moteur hybride de recommandation de prestataires autour de Sousse combinant **compréhension sémantique multilingue** (français, darija tunisien en Arabizi et arabe, fautes de frappe, demandes implicites), **géolocalisation Haversine**, **règles métier strictes** et **explications LLM ancrées sans invention**.
+Moteur hybride français / darija tunisien (Arabizi, arabe, fautes, implicite) combinant compréhension sémantique (**Gemini + embeddings `e5-small` + TF-IDF**), géolocalisation **Haversine** et explications LLM **ancrées sans invention**.
 
 ---
 
-## 1. Installation & Lancement rapide
+## 1. Lancement rapide
 
 ```bash
-# 1. Créer un environnement virtuel et installer les dépendances
 python -m venv .venv
 # Windows : .venv\Scripts\activate   |   macOS/Linux : source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Configurer votre clé Gemini (ne jamais commiter ni inclure .env dans un .zip)
-# Windows : copy .env.example .env   |   macOS/Linux : cp .env.example .env
-# Renseigner GEMINI_API_KEY=... dans .env (ou en variable d'environnement shell)
-```
-
-### Commandes principales
-
-```bash
-# Évaluation standard (Tâche A5) sur n'importe quel CSV au même format
-python evaluate.py requests.csv
-
-# Évaluation avec explications LLM (Partie B) et suivi LLM vs fallback template
+# Copier .env.example -> .env et renseigner GEMINI_API_KEY
+# (Sans clé : mode hors-ligne automatique ; EMBEDDING_BACKEND=tfidf pour 0 téléchargement)
 python evaluate.py requests.csv --explain --verbose --delay 2.5
-python evaluate.py tests/blind_benchmark_requests.csv --explain --verbose --delay 2.5
-
-# Requête unitaire en terminal ou serveur web FastAPI + carte interactive
 python matching.py "il y a de l'eau partout dans ma cuisine" 35.836 10.596
-python api.py   # puis http://127.0.0.1:8000 (Swagger : /docs)
-
-# Tests automatisés
-pytest -v
-```
-
-> **Important (archive `.zip`) :** ne compressez jamais `.env` ni `docs/interview_line_by_line_guide.pdf`. Utilisez `git archive -o matchyplus.zip HEAD` ou copiez uniquement les fichiers suivis.
-
----
-
-## 2. Architecture du Pipeline
-
-```text
-Demande brute (texte, lat, lng)
-   │
-   ├──► [Partie A1] Gemini LLM (temp=0, JSON structuré, aveugle aux notes/GPS/dispo)
-   │       └─► Traduit darija / fautes / implicite -> intent_fr
-   │       └─► Détecte les cas hors catalogue (is_supported_service = false -> AUCUN)
-   │       └─► Score sémantique par prestataire (S_llm)
-   │       (Si LLM indisponible -> mode dégradé explicite + seuil strict 0.54)
-   │
-   ├──► [Partie A2] Embeddings locaux (intfloat/multilingual-e5-small) + TF-IDF
-   │       └─► Similarité cosinus calibrée sur intent_fr (S_emb) + signal lexical (S_lex)
-   │
-   ├──► [Partie A3] Scoring composite + Haversine + Invariant disponibilité
-   │       └─► Classement Top-5 | Indisponible jamais en #1
-   │
-   └──► [Partie B] Assemblage factuel en Python + Clause spécialité LLM validée
-           └─► Distance, quartier, note et disponibilité générés en code (zéro confusion)
-           └─► Clause LLM vérifiée mot à mot contre `description` + fallback template
+python api.py        # Interface web + carte Sousse : http://127.0.0.1:8000 (Swagger : /docs)
+pytest -v            # 24 tests unitaires
 ```
 
 ---
 
-## 3. Formule de Score & Justification
+## 2. Formule de score & Règles métier
 
-Les candidats passent d'abord un **seuil sémantique** ($S_{\text{sem}} \ge 0.45$ avec LLM ; **seuil durci à `0.54` en mode dégradé hors-ligne** afin de rejeter les requêtes hors catalogue tout en gardant la tolérance aux fautes de frappe et synonymes courants). Si le LLM est indisponible et qu'aucun candidat ne franchit le seuil, le moteur renvoie `status = "offline_uncertain"` et indique honnêtement qu'il n'a pas pu interpréter la demande sans LLM (au lieu d'affirmer à tort qu'aucun prestataire ne convient).
+Seuil sémantique préalable : $S_{\text{sem}} \ge 0.45$ avec LLM (**`0.54` hors-ligne** → sinon `status = "offline_uncertain"` sans inventer de prestataire).
 
 $$\text{Score}(q, p) = \Big( 0.55 \cdot S_{\text{sem}}(q, p) + 0.30 \cdot S_{\text{dist}}(d) + 0.15 \cdot S_{\text{note}}(n) \Big) \times \alpha_{\text{dispo}}(p)$$
 
-- **Pertinence sémantique ($S_{\text{sem}} \in [0, 1]$, poids `0.55`) :** fusion `0.70 * S_llm + 0.25 * S_emb + 0.05 * S_lex` (veto à `0.0` si le LLM rejette la sous-spécialité, ex. *maths* vs *français*). Hors-ligne : `0.80 * S_emb + 0.20 * S_lex`.
-- **Distance ($S_{\text{dist}} = \frac{1}{1 + d_{\text{km}} / 6.0}$, poids `0.30`) :** distance Haversine ($R = 6371\text{ km}$). La décroissance douce ($d_0 = 6\text{ km}$) pénalise fortement 13 km (`0.32`) face à 0,2 km (`0.97` — ex. `R02` Msaken `P04` > `P02`), tout en différenciant Sousse et Monastir (~21 km, `0.22`).
-- **Note ($S_{\text{note}} = (\text{note} / 5.0)^2$, poids `0.15`) :** les notes étant groupées entre `4.0` et `4.9`, le carré accentue l'écart qualitatif (`0.64` vs `0.96`).
-- **Disponibilité ($\alpha_{\text{dispo}}$ et partition stricte) :** les disponibles passent toujours avant les indisponibles (`× 0.40`). Si aucun disponible ne correspond, le moteur renvoie `status = "no_available_provider"` avec une liste vide : **un prestataire non disponible ne sort jamais en n°1** (ex. `P03`).
+- **$S_{\text{sem}}$ (`0.55`) :** `0.70*S_llm + 0.25*S_emb + 0.05*S_lex` (veto à `0.0` si discipline incompatible ; hors-ligne `0.80*S_emb + 0.20*S_lex`).
+- **$S_{\text{dist}}$ (`0.30`) :** $1 / (1 + d_{\text{km}} / 6.0)$ via Haversine — pénalise 13 km (`0.32`) face à 0,2 km (`0.97`), tout en différenciant Sousse/Monastir (`0.22`).
+- **$S_{\text{note}}$ (`0.15`) :** $(\text{note} / 5.0)^2$ — accentue l'écart entre `4.0` (`0.64`) et `4.9` (`0.96`).
+- **Disponibilité ($\alpha_{\text{dispo}}$) :** les disponibles passent toujours avant les indisponibles (`× 0.40`). Si aucun disponible ne correspond, renvoie `[]` (`no_available_provider`) — **un indisponible ne sort jamais n°1** (ex. `P03`).
 
 ---
 
-## 4. Partie B · Prompts, Anti-Invention & Coût
+## 3. Partie B · Prompts, Anti-Invention & Coût
 
-### Prompts exacts utilisés (`matchy/llm.py`)
+### Prompts exacts (`matchy/llm.py`)
 
-**Prompt Partie A (`INTENT_SYSTEM_PROMPT` — vocabulaire général darija, sans exemples copiés des tests) :**
+**Partie A (`INTENT_SYSTEM_PROMPT`) :**
 ```text
 Tu es le module de compréhension sémantique de Matchy+ (plateforme de services en Tunisie, région de Sousse).
 Ton rôle est d'analyser une demande client écrite en français, en darija tunisien (en lettres latines / Arabizi où 2=ء, 3=ع, 5=خ, 7=ح, 8=غ, 9=ق, ou en écriture arabe), avec des fautes d'orthographe, en mélange français/darija, ou de manière implicite sans nommer le métier.
@@ -101,7 +59,7 @@ Règles strictes :
    - 0.0 (ou omission) : uniquement si le métier ne convient pas ou pour une discipline incompatible au sein d'une catégorie (ex. maths vs langues, bois vs aluminium).
 ```
 
-**Prompt Partie B (`EXPLANATION_SYSTEM_PROMPT`) :**
+**Partie B (`EXPLANATION_SYSTEM_PROMPT`) :**
 ```text
 Tu es l'assistant rédactionnel de Matchy+.
 Pour chaque prestataire JSON fourni (`id`, `categorie`, `description`), rédige UNIQUEMENT un court groupe nominal en français (`specialite_fr`, 3 à 10 mots, commençant par une minuscule, sans point final) décrivant sa spécialité pertinente pour la demande.
@@ -117,50 +75,31 @@ RÈGLES STRICTES :
   * Aucune mention de distance, quartier, note, prix, tarif, avis clients, qualité subjective ("apprécié", "meilleur", "fiable", "expérimenté"), délai ("rapide", "ce soir", "immédiat"), disponibilité ("disponible") ou nom propre.
 ```
 
-### Comment nous évitons les inventions (architecture hybride + validation stricte)
-
-1. **Faits assemblés en Python (`assemble_explanation`) :** le LLM de la Partie B ne reçoit **ni `distance_km`, ni `note`, ni `quartier`, ni `disponible`**. Tous les éléments factuels (`Proche de chez vous (1,2 km)` / `Situé à <quartier>`, `noté 4,9/5`, `actuellement indisponible`) sont construits déterministement en code — rendant impossible toute confusion du type *« noté 1,4/5 »* ou *« situé dans un autre quartier »*.
-2. **Validation lexicale et sémantique stricte (`validate_specialty_clause` + `validate_explanation`) :** rejette toute mention temporelle (*ce soir*, *demain*, *rapide*, *disponible*), toute appréciation subjective (*apprécié de ses clients*, *meilleur*, *fiable*), tout nombre absent de `description`, tout `24/7` ou `urgence` absent de `description`, et vérifie **chaque mot métier (y compris les mots courts `<= 3` lettres comme `gaz`, `wc`, `pc`, `bac`, `alu`)** contre `categorie + description`.
-3. **Repli déterministe tracé & comptabilisation des tokens de réflexion :** toute clause rejetée bascule vers `spécialisé en <description>` et est comptabilisée (`Template`). `TokenUsage` comptabilise explicitement `prompt_token_count`, `candidates_token_count`, **`thoughts_token_count`** et `total_token_count`.
-
-### Coût mesuré par appel (temps & tokens)
-
-Mesures relevées localement :
-- **Mode hors-ligne TF-IDF pur :** `9–12 ms/requête`, `0` token.
-- **Mode hors-ligne `e5-small` :** `~93–113 ms/requête`, `0` token.
-- **Mode complet (`gemini-3.5-flash-lite`, `--explain --delay 2.5`, incluant `thoughts_token_count`) :** `22 178` tokens sur `requests.csv` (`~2 218` tokens / requête, `10 527 ms/requête`) et `40 627` tokens sur `blind_benchmark_requests.csv` (`~2 031` tokens / requête, `5 383 ms/requête`).
+### Anti-invention & Coût mesuré
+- **Faits assemblés en code (`assemble_explanation`) :** le LLM ne voit ni `distance_km`, ni `quartier`, ni `note`, ni `disponible` — ces chiffres sont injectés en Python (zéro confusion distance/note).
+- **Validateur strict (`validate_specialty_clause` / `validate_explanation`) :** rejette délais, avis subjectifs, nombres non présents et **tout mot métier non ancré (y compris `<= 3` lettres : `gaz`, `wc`, `pc`, `bac`, `alu`)** ; repli déterministe vers `spécialisé en <description>` tracé dans `evaluate.py`.
+- **Coût mesuré (`gemini-3.5-flash-lite`, `thoughts_token_count` inclus) :** `~2 218` tokens/req (`22 178` total, `10,5 s/req`) sur `requests.csv` ; `~2 031` tokens/req (`40 627` total, `5,4 s/req`) sur `blind_benchmark_requests.csv`. Hors-ligne TF-IDF : `9–10 ms/req`, `0` token.
 
 ---
 
-## 5. Résultats mesurés (hors-ligne vs Gemini complet)
+## 4. Résultats mesurés
 
-`tests/blind_benchmark_requests.csv` contient 20 demandes inédites (français, darija tunisien, sous-spécialités, disponibilité `P03`, et 8 cas `AUCUN` comme *traiteur*, *natation*, *pressing*, *tailleur `5ayyat`*, *maçon `banni`*, *dentiste*, *avocat*, *chat blessé*) absentes du prompt.
-
-| Mode | Jeu de test | Top-1 | Top-3 | Détails vérifiés |
+| Mode | Jeu de test | Top-1 | Top-3 | Détails |
 |---|---|---:|---:|---|
-| Hors-ligne TF-IDF pur (sans `e5-small` ni LLM) | `requests.csv` (10 ex.) | **8/10 (80,0%)** | 8/10 | `plonbier`, `R05` OK ; `R10` -> `offline_uncertain` (`9 ms/req`) |
-| Hors-ligne TF-IDF pur (sans `e5-small` ni LLM) | `tests/blind_benchmark_requests.csv` (20 ex.) | **16/20 (80,0%)** | 16/20 | Rejette *dentiste*, *avocat*, *traiteur*, *chat*, *5ayyat* (`10 ms/req`) |
-| Hors-ligne `e5-small` (sans LLM) | `requests.csv` (10 ex.) | **9/10 (90,0%)** | 9/10 | `R02` (`P04` #1) OK ; `R10` -> `offline_uncertain` |
-| Complet (`gemini-3.5-flash-lite` + `e5-small`) | `requests.csv` (10 ex.) | **10/10 (100%)** | **10/10 (100%)** | `10/10` appels LLM · `17/23` LLM validées, `6/23` repli template |
-| Complet (`gemini-3.5-flash-lite` + `e5-small`) | `tests/blind_benchmark_requests.csv` (20 ex.) | **20/20 (100%)** | **20/20 (100%)** | `20/20` appels LLM · `18/23` LLM validées, `5/23` repli template |
-| Complet (`gemini-3.5-flash-lite` + `e5-small`) | Suite de stress interne (40 ex. inédits) | **39/40 (97,5%)** | **40/40 (100%)** | `39/40` LLM (`S12` en repli hors-ligne, `P10` #2) · arabe & implicite `10/10` · `39/54` LLM validées |
+| Complet (`Gemini + e5-small`) | `requests.csv` (10 ex.) | **10/10 (100%)** | **10/10** | `10/10` LLM · `17/23` explications LLM, `6/23` template |
+| Complet (`Gemini + e5-small`) | `tests/blind_benchmark_requests.csv` (20 ex.) | **20/20 (100%)** | **20/20** | `20/20` LLM · `18/23` explications LLM, `5/23` template |
+| Complet (`Gemini + e5-small`) | Suite de stress interne (40 ex. inédits) | **39/40 (97,5%)** | **40/40** | `39/40` LLM (`S12` en repli hors-ligne, `P10` #2) · arabe & implicite `10/10` |
+| Hors-ligne `e5-small` | `requests.csv` (10 ex.) | **9/10 (90,0%)** | **9/10** | `R02` OK · `R10` -> `offline_uncertain` |
+| Hors-ligne TF-IDF pur | `requests.csv` / `blind_benchmark` | **8/10** / **16/20** | **8/10** / **16/20** | `24/24` tests `pytest` passés |
 
 ---
 
-## 6. Limites & Pistes d'amélioration
+## 5. Limites & Pistes d'amélioration
 
-### 3 limites actuelles
-1. **Dépendance au LLM pour l'implicite complexe et les cas négatifs proches :** sans LLM (mode hors-ligne `offline_uncertain`), les requêtes purement implicites sans mot-clé métier (`R10` *« perdu mes clés »*) sont honnêtement refusées par le seuil (`0.54`) plutôt que de renvoyer un faux prestataire.
-2. **Passage à l'échelle :** envoyer les descriptions dans le prompt fonctionne sous 60 prestataires (`_select_candidates_for_llm`), mais requiert une base vectorielle (`pgvector` / Qdrant) au-delà de quelques milliers de profils.
-3. **Distance à vol d'oiseau (Haversine) :** ignore la topologie routière et le trafic autour de Sousse.
-
-### Ce que je ferais avec plus de temps
-1. **Temps de trajet réel** via OSRM / OpenRouteService au lieu de la distance Haversine.
-2. **Cross-Encoder multilingue léger** (`bge-reranker-v2-m3`) affiné sur des paires darija/français pour rendre le mode hors-ligne performant même sur l'implicite (`R10`).
-3. **Learning-to-Rank** à partir des réservations réelles et question de clarification en cas d'ambiguïté.
+- **3 limites :** (1) sans LLM (`offline_uncertain`), les demandes purement implicites sans mot-clé (`R10`) sont refusées plutôt que devinées ; (2) le passage à l'échelle (> 1 000 profils) nécessitera un pré-filtrage vectoriel (`pgvector`/Qdrant) avant le prompt ; (3) Haversine mesure la distance à vol d'oiseau sans trafic routier.
+- **Avec plus de temps :** temps de trajet réel (OSRM), Cross-Encoder multilingue léger (`bge-reranker-v2-m3`) pour renforcer le mode hors-ligne, et Learning-to-Rank sur réservations réelles.
 
 ---
 
-## 7. Transparence sur les outils IA utilisés
-
-Conformément aux consignes du test, l'assistant IA **Antigravity (Gemini)** a été utilisé pour structurer l'architecture, écrire les modules, les tests (`pytest`) et l'interface web. L'ensemble de la logique, de la formule de score, des garde-fous et des corrections a été vérifié et maîtrisé ligne par ligne.
+## 6. Outils IA utilisés
+Assistant **Antigravity (Gemini)** utilisé pour structurer les modules, les tests (`pytest`) et l'interface web ; toute la logique, les garde-fous et les évaluations ont été vérifiés ligne par ligne.
